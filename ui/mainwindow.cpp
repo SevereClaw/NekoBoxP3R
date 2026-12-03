@@ -50,6 +50,7 @@
 #include <QSignalBlocker>
 #include <QGuiApplication>
 #include <QScreen>
+#include <QWindow>
 #include <QHostInfo>
 #include <QJsonArray>
 #include <QElapsedTimer>
@@ -129,6 +130,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             resize(w, h);
         }
     }
+    p3r_fit_to_screen(false); // NekoBoxP3R: the saved size may not fit after the display scaling changed
 
     if (QDir("dashboard").count() == 0) {
         QDir().mkdir("dashboard");
@@ -2029,23 +2031,23 @@ void MainWindow::p3r_setup() {
         NekoGui::dataStore->Save();
         if (NekoGui::dataStore->started_id >= 0) neko_start(NekoGui::dataStore->started_id);
     });
-    auto optionsCol = new QVBoxLayout;
-    optionsCol->setSpacing(2);
-    optionsCol->addWidget(p3r_auto_best_check);
-    optionsCol->addWidget(ruDirect);
-    optionsCol->addWidget(aiVpn);
-    optionsCol->addWidget(torrentDirect);
+    // one column normally, two columns when the window is short (high display scaling)
+    auto optionsCol = new QGridLayout;
+    p3r_options_grid = optionsCol;
+    optionsCol->setVerticalSpacing(2);
+    optionsCol->setHorizontalSpacing(8);
+    p3r_option_checks = {p3r_auto_best_check, ruDirect, aiVpn, torrentDirect};
     auto appsButton = new QPushButton(tr("Apps..."), this);
     p3r_apps_button = appsButton;
     appsButton->setObjectName("p3rAppsButton");
     appsButton->setToolTip(tr("Choose which programs go through the proxy and which go directly"));
     connect(appsButton, &QPushButton::clicked, this, [=] { p3r_show_apps_dialog(); });
-    optionsCol->addWidget(appsButton);
     auto diagButton = new QPushButton(tr("Check everything"), this);
     diagButton->setObjectName("p3rAppsButton");
     diagButton->setToolTip(tr("Checks internet, server, which country sites and Google see, Gemini / YouTube / ChatGPT and IPv6 / DNS leaks"));
     connect(diagButton, &QPushButton::clicked, this, [=] { p3r_show_diagnostics(); });
-    optionsCol->addWidget(diagButton);
+    p3r_option_buttons = {appsButton, diagButton};
+    p3r_arrange_options(0);
     p3r_refresh_apps_button();
     auto connectRow = new QHBoxLayout;
     connectRow->addWidget(p3r_connect_button, 1);
@@ -3985,14 +3987,111 @@ void MainWindow::resizeEvent(QResizeEvent *event) {
     p3r_apply_layout_mode();
 }
 
+// smallest comfortable size; smaller only when the screen itself is smaller
+static constexpr int kP3RMinWidth = 720;
+static constexpr int kP3RMinHeight = 440;
+
+void MainWindow::showEvent(QShowEvent *event) {
+    QMainWindow::showEvent(event);
+    // the frame size is known only after the window is on screen
+    QTimer::singleShot(0, this, [=] { p3r_fit_to_screen(true); });
+    if (p3r_screen_hooked || windowHandle() == nullptr) return;
+    p3r_screen_hooked = true;
+    auto hookScreen = [=](QScreen *scr) {
+        disconnect(p3r_screen_geometry_conn);
+        if (scr == nullptr) return;
+        // display scaling or resolution changed while running
+        p3r_screen_geometry_conn = connect(scr, &QScreen::availableGeometryChanged, this, [=] {
+            QTimer::singleShot(0, this, [=] { p3r_fit_to_screen(true); });
+        });
+    };
+    hookScreen(windowHandle()->screen());
+    // moved to another monitor with a different scaling
+    connect(windowHandle(), &QWindow::screenChanged, this, [=](QScreen *scr) {
+        hookScreen(scr);
+        QTimer::singleShot(0, this, [=] { p3r_fit_to_screen(true); });
+    });
+}
+
+// NekoBoxP3R: with 150-200% display scaling the old fixed minimum (800x600) was larger than
+// the screen, the window went past the taskbar and could not be made smaller
+void MainWindow::p3r_fit_to_screen(bool moveInside) {
+    QScreen *scr = screen();
+    if (scr == nullptr) scr = QGuiApplication::primaryScreen();
+    if (scr == nullptr) return;
+    const QRect avail = scr->availableGeometry();
+
+    // room for the title bar and borders
+    QSize frame = frameGeometry().size() - size();
+    if (!isVisible() || frame.width() < 0 || frame.height() < 0) frame = QSize(16, 40);
+    const QSize room(qMax(200, avail.width() - frame.width()), qMax(150, avail.height() - frame.height()));
+
+    setMinimumSize(qMin(kP3RMinWidth, room.width()), qMin(kP3RMinHeight, room.height()));
+    if (isMaximized() || isFullScreen() || isMinimized()) return;
+
+    const QSize fitted = size().boundedTo(room).expandedTo(minimumSize());
+    if (fitted != size()) resize(fitted);
+
+    if (!moveInside || !isVisible()) return;
+    const QRect fg = frameGeometry();
+    int x = qMax(avail.left(), qMin(fg.left(), avail.left() + avail.width() - fg.width()));
+    int y = qMax(avail.top(), qMin(fg.top(), avail.top() + avail.height() - fg.height()));
+    if (x != fg.left() || y != fg.top()) move(pos() + QPoint(x - fg.left(), y - fg.top()));
+}
+
+// NekoBoxP3R: options next to the connect button
+// 0: one column; 1: one column, the two buttons side by side; 2: two columns (lowest, but widest)
+void MainWindow::p3r_arrange_options(int mode) {
+    if (p3r_options_grid == nullptr) return;
+    for (auto w: p3r_option_checks + p3r_option_buttons) p3r_options_grid->removeWidget(w);
+    int row = 0;
+    if (mode == 2) {
+        for (int i = 0; i < p3r_option_checks.size(); i++) p3r_options_grid->addWidget(p3r_option_checks[i], i / 2, i % 2);
+        row = (p3r_option_checks.size() + 1) / 2;
+    } else {
+        for (auto w: p3r_option_checks) p3r_options_grid->addWidget(w, row++, 0, 1, 2);
+    }
+    if (mode == 0) {
+        for (auto w: p3r_option_buttons) p3r_options_grid->addWidget(w, row++, 0, 1, 2);
+    } else {
+        for (int i = 0; i < p3r_option_buttons.size(); i++) p3r_options_grid->addWidget(p3r_option_buttons[i], row, i % 2);
+    }
+}
+
 void MainWindow::p3r_apply_layout_mode(bool force) {
     if (p3r_paste_button == nullptr) return; // not set up yet
-    // 0: full labels, 1: compact (icons, short labels), 2: tight (also narrower search / profile)
+
+    // height: short windows (high display scaling, small laptop screens) get a lower connect area
+    bool shortWindow = height() < 640;
+    int optionsMode = !shortWindow ? 0 : (width() >= 820 ? 2 : 1);
+    if (optionsMode != p3r_height_level || force) {
+        p3r_height_level = optionsMode;
+        p3r_arrange_options(optionsMode);
+        if (p3r_connect_button != nullptr) p3r_connect_button->setMinimumHeight(shortWindow ? 56 : 68);
+    }
+
+    // 0: full labels, 1: compact (icons, short labels), 2: tight (also narrower search / profile, less padding)
     int w = width();
     int level = w >= 1280 ? 0 : (w >= 960 ? 1 : 2);
     if (level == p3r_layout_level && !force) return;
     p3r_layout_level = level;
     bool compact = level > 0;
+
+    // tight: smaller paddings in the top bar (rules in p3r.css)
+    {
+        bool tight = level == 2;
+        QList<QWidget *> bar{ui->toolButton_program, ui->toolButton_preferences, ui->toolButton_server, ui->toolButton_ads,
+                             ui->toolButton_document, ui->toolButton_update, ui->toolButton_url_test,
+                             ui->checkBox_VPN, ui->checkBox_SystemProxy, p3r_paste_button, p3r_mini_button};
+        for (auto b: bar) {
+            if (b->property("p3rTight").toBool() == tight) continue;
+            b->setProperty("p3rTight", tight);
+            b->style()->unpolish(b);
+            b->style()->polish(b);
+            b->updateGeometry();
+        }
+        ui->horizontalLayout_2->setSpacing(tight ? 2 : -1);
+    }
 
     // remember the full texts once
     auto full = [](QAbstractButton *b) {
@@ -4036,7 +4135,7 @@ void MainWindow::p3r_apply_layout_mode(bool force) {
         tip(p3r_mini_button, miniText);
     }
     ui->search->setMinimumWidth(level == 0 ? 180 : (level == 1 ? 120 : 80));
-    if (p3r_profile_combo != nullptr) p3r_profile_combo->setMinimumWidth(level == 2 ? 90 : 130);
+    if (p3r_profile_combo != nullptr) p3r_profile_combo->setMinimumWidth(level == 2 ? 110 : 130);
 }
 
 // ======================== NekoBoxP3R: problem report ========================

@@ -4,6 +4,7 @@
 #include "ui/p3r/P3RWidgets.hpp"
 #include <QPushButton>
 #include <QCheckBox>
+#include <QGridLayout>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QAction>
@@ -281,12 +282,23 @@ private:
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override; // NekoBoxP3R: adaptive top bar
+    void showEvent(QShowEvent *event) override;     // NekoBoxP3R: keep the window on its screen
 
 private:
     int p3r_layout_level = -1;
+    int p3r_height_level = -1; // options layout mode next to the connect button
     QPushButton *p3r_paste_button = nullptr;
     QPushButton *p3r_mini_button = nullptr;
     void p3r_apply_layout_mode(bool force = false);
+    // NekoBoxP3R: high display scaling (150-200%) leaves little room, so the window
+    // must fit the screen and the connect area gets more compact when the window is short
+    QGridLayout *p3r_options_grid = nullptr;
+    QList<QWidget *> p3r_option_checks;
+    QList<QWidget *> p3r_option_buttons;
+    void p3r_arrange_options(int mode);
+    void p3r_fit_to_screen(bool moveInside);
+    bool p3r_screen_hooked = false;
+    QMetaObject::Connection p3r_screen_geometry_conn;
 
 public:
     QString p3r_last_diag; // last "check everything" result for the report

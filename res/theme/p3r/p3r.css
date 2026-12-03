@@ -12,6 +12,9 @@ padding:6px 12px;margin:2px;font-weight:800;font-style:italic;font-size:11pt;}
 QToolButton#toolButton_program:hover,QToolButton#toolButton_preferences:hover,QToolButton#toolButton_server:hover,QToolButton#toolButton_ads:hover,QToolButton#toolButton_document:hover,QToolButton#toolButton_update:hover,QToolButton#toolButton_url_test:hover{background:#1B4A86;border-left-color:#FFFFFF;}
 QToolButton#toolButton_program:pressed,QToolButton#toolButton_preferences:pressed,QToolButton#toolButton_server:pressed,QToolButton#toolButton_ads:pressed,QToolButton#toolButton_document:pressed,QToolButton#toolButton_update:pressed,QToolButton#toolButton_url_test:pressed,QToolButton#toolButton_program:open,QToolButton#toolButton_preferences:open,QToolButton#toolButton_server:open,QToolButton#toolButton_ads:open,QToolButton#toolButton_document:open,QToolButton#toolButton_update:open,QToolButton#toolButton_url_test:open{background:#EAF6FF;color:#0A1A33;border-left-color:#FF2B3B;}
 QToolButton#toolButton_program::menu-indicator,QToolButton#toolButton_preferences::menu-indicator,QToolButton#toolButton_server::menu-indicator,QToolButton#toolButton_ads::menu-indicator,QToolButton#toolButton_document::menu-indicator,QToolButton#toolButton_update::menu-indicator,QToolButton#toolButton_url_test::menu-indicator{image:none;width:0px;}
+/* narrow window (high display scaling): less padding in the top bar, set from code as p3rTight */
+QToolButton#toolButton_program[p3rTight="true"],QToolButton#toolButton_preferences[p3rTight="true"],QToolButton#toolButton_server[p3rTight="true"],QToolButton#toolButton_ads[p3rTight="true"],QToolButton#toolButton_document[p3rTight="true"],QToolButton#toolButton_update[p3rTight="true"],QToolButton#toolButton_url_test[p3rTight="true"]{padding:4px 6px;margin:1px;}
+QCheckBox#checkBox_VPN[p3rTight="true"],QCheckBox#checkBox_SystemProxy[p3rTight="true"]{padding:2px 2px;spacing:5px;}
 QDialog QToolButton{background:#0F2547;border:1px solid #1F4F8A;padding:3px;}
 QDialog QToolButton:hover{border-color:#2EE6FF;}
 
@@ -129,6 +132,7 @@ QTableWidget#proxyListTable QHeaderView::section{font-size:10pt;}
 QCheckBox#p3rAutoBest,QCheckBox#p3rRuDirect,QCheckBox#p3rAiVpn,QCheckBox#p3rTorrentDirect{font-weight:800;font-style:italic;color:#2EE6FF;padding:0px 6px;}
 QPushButton#p3rAppsButton{padding:2px 10px;min-height:14px;font-size:9pt;}
 QPushButton#p3rPasteButton{padding:5px 12px;min-height:16px;}
+QPushButton#p3rPasteButton[p3rTight="true"]{padding:5px 7px;}
 QComboBox#p3rProfile{font-weight:800;font-style:italic;color:#2EE6FF;padding:4px 8px;}
 QToolButton#p3rProfileMenu{padding:3px 8px;font-size:12pt;background:#0F2547;border:1px solid #1F4F8A;}
 QToolButton#p3rProfileMenu:hover{border-color:#2EE6FF;}
